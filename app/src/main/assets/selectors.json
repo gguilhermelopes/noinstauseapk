@@ -9,5 +9,6 @@
   "storiesTray": ["reels_tray_container"],
   "feedList": ["android:id/list"],
   "reelViewer": ["clips_viewer_view_pager"],
-  "dmReel": ["sender_username_or_fullname"]
+  "dmReel": ["sender_username_or_fullname"],
+  "feedSoundOn": ["Desativar som", "Turn off sound", "Mute"]
 }

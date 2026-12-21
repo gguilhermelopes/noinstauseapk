@@ -19,6 +19,8 @@ data class Selectors(
     // Só existe no player do reel enviado na conversa: o cabeçalho com quem enviou e quando.
     // ("Responder a …" não serve: aparece também em reels de um perfil aberto pela conversa)
     val dmReel: List<String> = emptyList(),
+    // Descrições (não ids) do botão de som de um vídeo do feed quando o som está ligado
+    val feedSoundOn: List<String> = emptyList(),
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

@@ -3,12 +3,14 @@ package com.noinstause.service
 import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -23,6 +25,9 @@ class InstaGuardService : AccessibilityService() {
     private var evaluationPending = false
     private var lastEvaluationAt = 0L
     private var lastPackage: String? = null
+    // Home do Instagram com o feed coberto: o post escondido continua tocando o vídeo (sem som)
+    private var feedCovered = false
+    private var feedMutedAt = 0L
     // Cores da barra de abas por tema (claro/escuro). Só são usadas depois de confirmadas por duas
     // leituras iguais seguidas (a barra do Instagram anima ao abrir) e ficam salvas entre sessões
     private val colorPrefs by lazy { getSharedPreferences("colors", MODE_PRIVATE) }
@@ -83,6 +88,7 @@ class InstaGuardService : AccessibilityService() {
             }
         }
         if (root == null || pkg != INSTAGRAM) {
+            feedCovered = false
             overlays.render(emptyList())
             return
         }
@@ -91,7 +97,9 @@ class InstaGuardService : AccessibilityService() {
 
     private fun guardInstagram(screen: Screen, root: AccessibilityNodeInfo) {
         loadColorsIfThemeChanged()
+        feedCovered = screen.homeSelected && screen.feedList != null
         keepStoriesInView(screen, root)
+        if (feedCovered) muteHiddenFeed(root)
 
         when (reelGuard.onFrame(SystemClock.uptimeMillis(), screen.reelViewer != null, screen.fromDm)) {
             ReelGuard.Action.BACK -> {
@@ -119,6 +127,42 @@ class InstaGuardService : AccessibilityService() {
         root.findVisible(selectors.feedList)
             ?.takeIf { it.isScrollable }
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+    }
+
+    // As teclas de volume chegariam ao Instagram, que liga o som do vídeo escondido sob o overlay.
+    // Na Home com o feed coberto, o serviço fica com a tecla e ajusta ele mesmo o volume do sistema.
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val direction = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
+            KeyEvent.KEYCODE_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
+            else -> return false
+        }
+        if (!feedCovered) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(
+                direction,
+                AudioManager.USE_DEFAULT_STREAM_TYPE,
+                AudioManager.FLAG_SHOW_UI,
+            )
+        }
+        return true
+    }
+
+    // Rede de segurança: se o som do Instagram foi ligado em outro lugar (num reel, por exemplo), ele
+    // vale para a sessão toda e o post escondido tocaria com áudio. Então toca no botão de mudo do
+    // próprio Instagram, que volta a deixar a sessão sem som.
+    private fun muteHiddenFeed(root: AccessibilityNodeInfo) {
+        val now = SystemClock.uptimeMillis()
+        if (now - feedMutedAt < MUTE_COOLDOWN_MS) return
+        val soundOn = selectors.feedSoundOn.firstNotNullOfOrNull { label ->
+            root.findAccessibilityNodeInfosByText(label).firstOrNull {
+                it.isVisibleToUser && it.contentDescription?.toString().equals(label, ignoreCase = true)
+            }
+        } ?: return
+        // O rótulo pode estar num filho do botão: sobe até o primeiro nó clicável
+        var target: AccessibilityNodeInfo? = soundOn
+        while (target != null && !target.isClickable) target = target.parent
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) feedMutedAt = now
     }
 
     private fun loadColorsIfThemeChanged() {
@@ -210,6 +254,7 @@ class InstaGuardService : AccessibilityService() {
         const val PILL_PAD_X_DP = 8
         const val PILL_PAD_Y_DP = 4
         const val SAMPLE_SETTLE_MS = 500L
+        const val MUTE_COOLDOWN_MS = 1_000L
         const val SAMPLE_CONFIRM_MS = 700L
         const val PILL_KEY = "pill"
         const val TAG = "NoInstaUse"
