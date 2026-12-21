@@ -1,0 +1,13 @@
+{
+  "_comment": "Ids mapeados no Instagram 459.1.0.56.68 (Galaxy S23, Android 17).",
+  "tabBar": ["tab_bar"],
+  "topBar": ["main_feed_action_bar"],
+  "homeTab": ["feed_tab"],
+  "searchTab": ["search_tab"],
+  "reelsTab": ["clips_tab"],
+  "tabIcon": ["tab_icon"],
+  "storiesTray": ["reels_tray_container"],
+  "feedList": ["android:id/list"],
+  "reelViewer": ["clips_viewer_view_pager"],
+  "dmReel": ["sender_username_or_fullname"]
+}

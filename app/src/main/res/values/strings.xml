@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">NoInstaUse</string>
+    <string name="service_description">Esconde partes do Instagram (feed, Reels, Explorar…) cobrindo-as na tela, conforme suas configurações no NoInstaUse.</string>
+</resources>

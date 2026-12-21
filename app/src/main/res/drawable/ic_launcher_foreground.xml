@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Anel de story em destaque e, abaixo, o feed "apagado": só os stories ficam. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,29a15,15 0,1 1,0 30a15,15 0,1 1,0 -30"
+        android:strokeWidth="5"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="39" android:startY="29"
+                android:endX="69" android:endY="59"
+                android:startColor="#D4C4FF"
+                android:endColor="#8B7CF6" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,36.5a7.5,7.5 0,1 1,0 15a7.5,7.5 0,1 1,0 -15"
+        android:fillColor="#B69CFF"
+        android:fillAlpha="0.35" />
+    <path android:pathData="M38,70h32"
+        android:strokeColor="#4A4560"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path android:pathData="M44,79h20"
+        android:strokeColor="#4A4560"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>
