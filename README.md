@@ -1,32 +1,102 @@
-# NoInstaUse
+<p align="center">
+  <img src="docs/icon.svg" width="112" alt="Ícone do NoInstaUse">
+</p>
 
-App pessoal (sideload) que limita o Instagram no Android com um `AccessibilityService` + overlays.
-Comportamento fixo, sem configurações:
+<h1 align="center">NoInstaUse</h1>
 
-- **Home:** só os stories; o feed fica coberto e não rola.
-- **Barra de abas:** os botões de Reels e Pesquisa/Explorar somem.
-- **Reels:** só o reel que te enviaram nas mensagens. Deslizar para outro, ou abrir um reel de
-  qualquer outro lugar, volta para a tela anterior.
+<p align="center">
+  Instagram sem rolagem infinita, no Android.<br>
+  Os stories e as mensagens continuam; o resto some.
+</p>
 
-## Rodar
+---
+
+## O que ele faz
+
+| | |
+|---|---|
+| 🏠 **Home só com stories** | O feed fica coberto e não rola. A faixa de stories continua funcionando normalmente. |
+| 🚫 **Sem Reels e Explorar** | Os botões de Reels e de Pesquisa/Explorar somem da barra de abas. |
+| ✉️ **Reels só pelas mensagens** | Dá para assistir o reel que te enviaram, e só ele: deslizar para o próximo, ou abrir um reel de qualquer outro lugar, volta para a tela anterior. |
+
+Não há configurações: o comportamento é fixo, de propósito.
+
+<p align="center">
+  <img src="docs/screenshots/app-escuro.png" width="250" alt="App com o serviço ativo, tema escuro">
+  &nbsp;
+  <img src="docs/screenshots/app-claro.png" width="250" alt="App com o serviço ativo, tema claro">
+  &nbsp;
+  <img src="docs/screenshots/app-ativar.png" width="250" alt="App pedindo para ativar o serviço">
+</p>
+
+## Como funciona
+
+O NoInstaUse é um **serviço de acessibilidade**. Ele não altera o Instagram nem usa a conta: só observa a tela e desenha
+retângulos por cima do que deve sumir.
+
+- Quando o Instagram muda de tela ou rola, o serviço lê a posição de alguns elementos (barra de abas, stories, feed,
+  player de reels) pelos ids internos do app e reposiciona os overlays. Cada leitura leva cerca de 20 ms.
+- Os overlays seguem o formato da barra de abas flutuante e usam a cor dela, amostrada da própria tela. Assim, os
+  botões ocultos não deixam marca, nem no tema claro nem no escuro.
+- O reel enviado numa conversa é reconhecido pelo cabeçalho com quem enviou. Sem esse cabeçalho, o player é coberto e
+  o serviço volta para a tela anterior.
+
+## Instalação
+
+App pessoal, instalado fora da Play Store. Requer Android 10 ou superior (11+ para as cores da barra).
 
 ```sh
-JAVA_HOME=~/.jdks/jdk-21.0.13.1+2 ./gradlew installDebug
+./gradlew installDebug
 ```
 
-Depois ative o NoInstaUse em Acessibilidade (o app tem atalhos). Opção cinza? Info do app → ⋮ →
-**Permitir configurações restritas**. Ou pelo computador:
+Depois, abra o NoInstaUse e toque em **Abrir Acessibilidade** para ativar o serviço.
+
+- **A opção está cinza?** No Android 13+, apps instalados fora da loja precisam de uma liberação: informações do app →
+  ⋮ → **Permitir configurações restritas**.
+- **Pelo computador**, sem passar pelas telas:
+  ```sh
+  adb shell settings put secure enabled_accessibility_services com.noinstause/com.noinstause.service.InstaGuardService
+  ```
+- Em celulares com economia de bateria agressiva (Xiaomi, Oppo…), tire o NoInstaUse da otimização de bateria para o
+  serviço não ser encerrado.
+
+## Limitações
+
+- Testado em um Galaxy S23 (Android 17) com o Instagram 459.1. Outros aparelhos devem funcionar, porque as posições
+  são lidas da tela, mas não foram testados.
+- **Atualizações do Instagram** podem mudar os ids dos elementos. Quando isso acontece, a parte afetada para de
+  bloquear (veja abaixo como corrigir).
+- Por limitação dos overlays do Android, algumas coisas aparecem por um instante: o feed, ao arrastar a faixa de
+  stories para cima; o próximo reel, enquanto o dedo desliza a partir do reel enviado; e o cartão do Instagram na tela
+  de apps recentes.
+- Tablets e telas dobráveis abertas usam outro layout do Instagram e não são suportados.
+
+## Quando o Instagram atualizar
+
+Todos os ids usados ficam em [`app/src/main/assets/selectors.json`](app/src/main/assets/selectors.json). Para
+descobrir os novos, com o celular conectado:
 
 ```sh
-adb shell settings put secure enabled_accessibility_services com.noinstause/com.noinstause.service.InstaGuardService
+adb shell uiautomator dump && adb pull /sdcard/window_dump.xml
 ```
 
-## Quando o Instagram atualizar e algo parar de funcionar
+Procure no XML o elemento correspondente (`resource-id`), atualize o JSON e reinstale. A lógica não precisa mudar.
 
-Os elementos da tela estão em `app/src/main/assets/selectors.json`, mapeados no Instagram
-459.1.0.56.68. Para remapear, capture a árvore da tela com
-`adb shell uiautomator dump && adb pull /sdcard/window_dump.xml` e ajuste os ids.
+## Estrutura
 
-## Testes
+| Arquivo | Papel |
+|---|---|
+| `service/InstaGuardService.kt` | O serviço: recebe eventos, aplica as regras, amostra as cores |
+| `service/ScreenReader.kt` | Lê da tela só os elementos usados, por id |
+| `service/BlockRules.kt` | Decide o que cobrir (lógica pura, testada) |
+| `service/ReelGuard.kt` | Decide quando fechar um reel (lógica pura, testada) |
+| `service/OverlayManager.kt` | Desenha os overlays |
+| `ui/` | Tela do app (Jetpack Compose) |
 
-`./gradlew test`: cobre `BlockRules` (o que cobrir) e `ReelGuard` (quando fechar um reel).
+```sh
+./gradlew test
+```
+
+---
+
+<sub>Projeto pessoal, sem relação com o Instagram ou a Meta.</sub>
