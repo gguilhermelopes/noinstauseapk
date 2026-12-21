@@ -45,6 +45,8 @@ retângulos por cima do que deve sumir.
 
 App pessoal, instalado fora da Play Store. Requer Android 10 ou superior (11+ para as cores da barra).
 
+Baixe o APK da [última versão](../../releases/latest), ou gere pelo computador:
+
 ```sh
 ./gradlew installDebug
 ```
@@ -96,6 +98,18 @@ Procure no XML o elemento correspondente (`resource-id`), atualize o JSON e rein
 ```sh
 ./gradlew test
 ```
+
+## Builds e versões
+
+O GitHub Actions roda os testes e gera o APK a cada push (aba **Actions** → execução → **Artifacts**). Para publicar
+uma versão, crie uma tag; o workflow gera o APK assinado e cria o Release:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+A versão do app vem da tag (`v0.2.0` → versão 0.2.0, `versionCode` 200). A assinatura usa os secrets
+`NOINSTAUSE_KEYSTORE_BASE64` e `NOINSTAUSE_KEYSTORE_PASSWORD`; sem eles, os pushes geram APK de debug e as tags falham.
 
 ---
 

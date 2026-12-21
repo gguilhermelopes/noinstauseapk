@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Versão: vem da tag no CI (-Pnoinstause.version=0.2.0); localmente, o padrão abaixo.
+// O versionCode sai da versão (0.2.0 → 200) para sempre crescer junto com ela: o Android só
+// instala uma atualização por cima se o versionCode não for menor.
+val appVersion = providers.gradleProperty("noinstause.version").getOrElse("0.1.0")
+val appVersionCode = appVersion.split('.').map { it.toInt() }.let { (major, minor, patch) ->
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "com.noinstause"
     compileSdk = 35
@@ -13,8 +21,8 @@ android {
         applicationId = "com.noinstause"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
     }
 
     // Chave de release fora do repositório: ~/.gradle/gradle.properties (NOINSTAUSE_*)
