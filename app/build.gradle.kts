@@ -17,9 +17,25 @@ android {
         versionName = "0.1.0"
     }
 
+    // Chave de release fora do repositório: ~/.gradle/gradle.properties (NOINSTAUSE_*)
+    val releaseKeystore = providers.gradleProperty("NOINSTAUSE_KEYSTORE").orNull
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.gradleProperty("NOINSTAUSE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("NOINSTAUSE_KEY_ALIAS").get()
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
