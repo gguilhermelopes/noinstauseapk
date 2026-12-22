@@ -1,9 +1,7 @@
 package com.noinstause.ui
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,10 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -44,14 +40,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.noinstause.R
-import com.noinstause.service.InstaGuardService
+import com.noinstause.service.AccessibilityToggle
+import com.noinstause.service.WatcherService
 
 private const val INSTAGRAM = "com.instagram.android"
 
@@ -66,9 +66,10 @@ private val rules = listOf(
 @Composable
 fun HomeScreen() {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(isServiceEnabled(context)) }
+    var status by remember { mutableStateOf(Status.read(context)) }
     LifecycleResumeEffect(Unit) {
-        enabled = isServiceEnabled(context)
+        status = Status.read(context)
+        if (status.autoMode) WatcherService.start(context)
         onPauseOrDispose { }
     }
 
@@ -82,7 +83,14 @@ fun HomeScreen() {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Header()
-            if (enabled) ActiveCard(context) else SetupCard(context)
+            when {
+                status.autoMode -> ActiveCard(context, auto = true)
+                status.serviceOn -> {
+                    ActiveCard(context, auto = false)
+                    AutoModeCard(context, status, title = "Apps de banco bloqueados?")
+                }
+                else -> AutoModeCard(context, status, title = "Falta ativar")
+            }
             Text(
                 "O que muda no Instagram",
                 style = MaterialTheme.typography.titleSmall,
@@ -120,7 +128,7 @@ private fun Header() {
 }
 
 @Composable
-private fun ActiveCard(context: Context) {
+private fun ActiveCard(context: Context, auto: Boolean) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -135,6 +143,13 @@ private fun ActiveCard(context: Context) {
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
+            if (auto) {
+                Text(
+                    "A acessibilidade só liga com o Instagram aberto, então apps de banco abrem normalmente.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
             context.packageManager.getLaunchIntentForPackage(INSTAGRAM)?.let { launch ->
                 Button(onClick = { context.startActivity(launch) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Abrir Instagram")
@@ -145,50 +160,52 @@ private fun ActiveCard(context: Context) {
 }
 
 @Composable
-private fun SetupCard(context: Context) {
+private fun AutoModeCard(context: Context, status: Status, title: String) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onErrorContainer)
             Text(
-                "Falta ativar o serviço",
-                style = MaterialTheme.typography.titleLarge,
+                "Apps de banco recusam abrir com a acessibilidade do NoInstaUse ligada. No modo automático ela " +
+                    "só liga com o Instagram na frente.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            Step(1, "Toque em Abrir Acessibilidade")
-            Step(2, "Em Apps instalados, escolha NoInstaUse e ative")
-            Spacer(Modifier.height(4.dp))
-            Button(
-                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Abrir Acessibilidade")
+            Step(1, "Permita o acesso ao uso, para o app saber quando o Instagram abre", done = status.usageAccess)
+            if (!status.usageAccess) {
+                Button(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Abrir acesso ao uso")
+                }
             }
-            Text(
-                "A opção está cinza? Nas informações do app, toque em ⋮ e em \"Permitir configurações restritas\".",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            TextButton(onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            Step(2, "Com o celular no computador, rode uma vez:", done = status.canWrite)
+            if (!status.canWrite) {
+                val clipboard = LocalClipboardManager.current
+                Text(
+                    GRANT_COMMAND,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
                 )
-            }) {
-                Text("Abrir informações do app")
+                TextButton(onClick = { clipboard.setText(AnnotatedString(GRANT_COMMAND)) }) {
+                    Text("Copiar comando")
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Step(number: Int, text: String) {
+private fun Step(number: Int, text: String, done: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onErrorContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text("$number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.errorContainer)
+            Text(if (done) "✓" else "$number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.errorContainer)
         }
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
     }
@@ -222,11 +239,16 @@ private fun RulesCard() {
     }
 }
 
-private fun isServiceEnabled(context: Context): Boolean {
-    val expected = ComponentName(context, InstaGuardService::class.java)
-    val enabled = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-    ) ?: return false
-    return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
+private const val GRANT_COMMAND = "adb shell pm grant com.noinstause android.permission.WRITE_SECURE_SETTINGS"
+
+private data class Status(val serviceOn: Boolean, val usageAccess: Boolean, val canWrite: Boolean) {
+    val autoMode get() = usageAccess && canWrite
+
+    companion object {
+        fun read(context: Context) = Status(
+            serviceOn = AccessibilityToggle.isEnabled(context),
+            usageAccess = AccessibilityToggle.hasUsageAccess(context),
+            canWrite = AccessibilityToggle.canWriteSettings(context),
+        )
+    }
 }

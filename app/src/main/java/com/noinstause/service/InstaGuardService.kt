@@ -13,6 +13,7 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 
 class InstaGuardService : AccessibilityService() {
@@ -25,6 +26,8 @@ class InstaGuardService : AccessibilityService() {
     private var evaluationPending = false
     private var lastEvaluationAt = 0L
     private var lastPackage: String? = null
+    // Ao ligar, a janela ativa ainda pode ser a do launcher: só desliga depois de ver o Instagram
+    private var seenInstagram = false
     // Home do Instagram com o feed coberto: o post escondido continua tocando o vídeo (sem som)
     private var feedCovered = false
     private var feedMutedAt = 0L
@@ -90,9 +93,20 @@ class InstaGuardService : AccessibilityService() {
         if (root == null || pkg != INSTAGRAM) {
             feedCovered = false
             overlays.render(emptyList())
+            if (seenInstagram && pkg != null && leftInstagram(pkg)) disableSelf()
             return
         }
+        seenInstagram = true
         guardInstagram(screenReader.read(root), root)
+    }
+
+    // No modo automático o serviço só fica ligado com o Instagram na frente (apps de banco recusam
+    // abrir com ele ligado); o WatcherService religa quando o Instagram voltar. A barra de
+    // notificações e o teclado aparecem por cima do Instagram sem tirá-lo da frente.
+    private fun leftInstagram(pkg: String): Boolean {
+        if (pkg == SYSTEM_UI || !AccessibilityToggle.autoModeReady(this)) return false
+        val keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }
+        return pkg !in keyboards
     }
 
     private fun guardInstagram(screen: Screen, root: AccessibilityNodeInfo) {
@@ -250,6 +264,7 @@ class InstaGuardService : AccessibilityService() {
 
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
+        const val SYSTEM_UI = "com.android.systemui"
         const val MIN_INTERVAL_MS = 30L
         const val PILL_PAD_X_DP = 8
         const val PILL_PAD_Y_DP = 4

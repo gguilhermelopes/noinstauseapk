@@ -41,6 +41,19 @@ retângulos por cima do que deve sumir.
 - O reel enviado numa conversa é reconhecido pelo cabeçalho com quem enviou. Sem esse cabeçalho, o player é coberto e
   o serviço volta para a tela anterior.
 
+### Modo automático (apps de banco)
+
+Apps de banco, como o Nubank, recusam abrir enquanto há um serviço de acessibilidade ligado de um app instalado fora
+da Play Store. Por isso, no modo automático, a acessibilidade **só fica ligada com o Instagram na frente**:
+
+- Um serviço em primeiro plano (notificação "Protegendo o Instagram") consulta o acesso ao uso a cada 300 ms. Quando o
+  Instagram vem para a frente, ele liga o serviço de acessibilidade escrevendo direto nas configurações do Android.
+- Quando outro app entra na frente, o serviço de acessibilidade se desliga sozinho. A barra de notificações e o
+  teclado não contam.
+- Ligar a acessibilidade sem passar pelas telas exige a permissão `WRITE_SECURE_SETTINGS`, concedida uma vez pelo adb.
+
+Sem essa permissão, o app funciona como antes: o serviço fica sempre ligado e os bancos podem bloquear.
+
 ## Instalação
 
 App pessoal, instalado fora da Play Store. Requer Android 10 ou superior (11+ para as cores da barra).
@@ -51,16 +64,21 @@ Baixe o APK da [última versão](../../releases/latest), ou gere pelo computador
 ./gradlew installDebug
 ```
 
-Depois, abra o NoInstaUse e toque em **Abrir Acessibilidade** para ativar o serviço.
+Depois, abra o NoInstaUse e siga os dois passos da tela:
 
-- **A opção está cinza?** No Android 13+, apps instalados fora da loja precisam de uma liberação: informações do app →
-  ⋮ → **Permitir configurações restritas**.
-- **Pelo computador**, sem passar pelas telas:
-  ```sh
-  adb shell settings put secure enabled_accessibility_services com.noinstause/com.noinstause.service.InstaGuardService
-  ```
-- Em celulares com economia de bateria agressiva (Xiaomi, Oppo…), tire o NoInstaUse da otimização de bateria para o
-  serviço não ser encerrado.
+1. **Acesso ao uso:** toque em **Abrir acesso ao uso** e ative o NoInstaUse. Se a opção estiver cinza (Android 13+,
+   apps instalados fora da loja), vá em informações do app → ⋮ → **Permitir configurações restritas**.
+2. **Permissão pelo computador**, uma vez só, com a depuração USB ativa:
+   ```sh
+   adb shell pm grant com.noinstause android.permission.WRITE_SECURE_SETTINGS
+   ```
+   Depois pode desligar a depuração USB (alguns bancos também desconfiam dela). A permissão sobrevive a reinícios e
+   atualizações do app, mas se perde ao desinstalar.
+
+- **Xiaomi, Redmi e Poco:** o `pm grant` só funciona com **Depuração USB (configurações de segurança)** ativada nas
+  opções do desenvolvedor.
+- Em celulares com economia de bateria agressiva (Xiaomi, Oppo, Motorola…), deixe o NoInstaUse **sem restrições** de
+  bateria. Se o sistema encerrar o serviço em primeiro plano, o Instagram abre sem proteção.
 
 ## Limitações
 
@@ -72,6 +90,9 @@ Depois, abra o NoInstaUse e toque em **Abrir Acessibilidade** para ativar o serv
   stories para cima; o próximo reel, enquanto o dedo desliza a partir do reel enviado; e o cartão do Instagram na tela
   de apps recentes.
 - Tablets e telas dobráveis abertas usam outro layout do Instagram e não são suportados.
+- No modo automático, a acessibilidade leva uma fração de segundo para ligar quando o Instagram abre.
+- O modo automático evita que a acessibilidade fique ligada fora do Instagram, mas não há garantia de que todo app de
+  banco aceite: os critérios de detecção não são públicos.
 
 ## Quando o Instagram atualizar
 
@@ -89,6 +110,9 @@ Procure no XML o elemento correspondente (`resource-id`), atualize o JSON e rein
 | Arquivo | Papel |
 |---|---|
 | `service/InstaGuardService.kt` | O serviço: recebe eventos, aplica as regras, amostra as cores |
+| `service/WatcherService.kt` | Modo automático: liga a acessibilidade quando o Instagram vem para a frente |
+| `service/AccessibilityToggle.kt` | Liga e desliga o próprio serviço de acessibilidade |
+| `service/BootReceiver.kt` | Retoma o modo automático depois de reiniciar ou atualizar |
 | `service/ScreenReader.kt` | Lê da tela só os elementos usados, por id |
 | `service/BlockRules.kt` | Decide o que cobrir (lógica pura, testada) |
 | `service/ReelGuard.kt` | Decide quando fechar um reel (lógica pura, testada) |
