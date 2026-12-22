@@ -46,10 +46,12 @@ retângulos por cima do que deve sumir.
 Apps de banco, como o Nubank, recusam abrir enquanto há um serviço de acessibilidade ligado de um app instalado fora
 da Play Store. Por isso, no modo automático, a acessibilidade **só fica ligada com o Instagram na frente**:
 
-- Um serviço em primeiro plano (notificação "Protegendo o Instagram") consulta o acesso ao uso a cada 300 ms. Quando o
+- Um serviço em primeiro plano (notificação "Protegendo o Instagram") consulta o acesso ao uso a cada 100 ms. Quando o
   Instagram vem para a frente, ele liga o serviço de acessibilidade escrevendo direto nas configurações do Android.
 - Quando outro app entra na frente, o serviço de acessibilidade se desliga sozinho. A barra de notificações e o
   teclado não contam.
+- Na tela inicial e no carrossel de apps recentes, o desligamento espera 5 segundos: ligar ou desligar a
+  acessibilidade no meio do gesto trava o carrossel. Se o próximo app for o banco, ela desliga quando ele abre.
 - Ligar a acessibilidade sem passar pelas telas exige a permissão `WRITE_SECURE_SETTINGS`, concedida uma vez pelo adb.
 
 Sem essa permissão, o app funciona como antes: o serviço fica sempre ligado e os bancos podem bloquear.

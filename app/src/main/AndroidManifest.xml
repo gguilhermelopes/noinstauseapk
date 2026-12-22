@@ -16,6 +16,11 @@
     <!-- Para o atalho "Abrir Instagram" (visibilidade de pacotes, Android 11+) -->
     <queries>
         <package android:name="com.instagram.android" />
+        <!-- Para reconhecer o launcher (o gesto de apps recentes não tira o Instagram da frente) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application

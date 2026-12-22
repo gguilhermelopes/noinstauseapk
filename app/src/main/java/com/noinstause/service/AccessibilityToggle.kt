@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
 import android.provider.Settings
@@ -56,6 +57,13 @@ object AccessibilityToggle {
             services.joinToString(":"),
         )
     }
+
+    /** Launchers instalados: o carrossel de apps recentes também pertence a eles. */
+    fun homePackages(context: Context): Set<String> =
+        context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }
+            .toSet()
 
     private fun enabledServices(context: Context): List<String> =
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)

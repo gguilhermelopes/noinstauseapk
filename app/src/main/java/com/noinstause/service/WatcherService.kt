@@ -29,6 +29,15 @@ class WatcherService : Service() {
     private lateinit var usage: UsageStatsManager
     private var lastQueryAt = 0L
     private var foreground: String? = null
+    // Atividades abertas e ainda não pausadas, da mais antiga para a mais recente. O app da frente é
+    // o da última. Não basta o último "aberto": no gesto de apps recentes desfeito, o launcher abre e
+    // pausa por cima do Instagram, que nunca chega a pausar nem a abrir de novo.
+    private val resumed = LinkedHashMap<String, String>()
+    // Desde quando o Instagram está na frente com a acessibilidade desligada (0: não está)
+    private var offSince = 0L
+    // Desde quando o launcher está na frente (0: não está)
+    private var launcherSince = 0L
+    private lateinit var homes: Set<String>
 
     private val tick = object : Runnable {
         override fun run() {
@@ -42,7 +51,8 @@ class WatcherService : Service() {
     override fun onCreate() {
         super.onCreate()
         usage = getSystemService(UsageStatsManager::class.java)
-        // Começa olhando um pouco para trás, para saber o que já está na frente
+        homes = AccessibilityToggle.homePackages(this)
+        // Começa olhando para trás, para saber o que já está na frente
         lastQueryAt = System.currentTimeMillis() - LOOKBACK_MS
     }
 
@@ -67,20 +77,57 @@ class WatcherService : Service() {
         val events = usage.queryEvents(lastQueryAt, now)
         lastQueryAt = now
         val event = UsageEvents.Event()
-        var resumed: String? = null
+        var changed = false
         while (events.getNextEvent(event)) {
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) resumed = event.packageName
+            val key = "${event.packageName}/${event.className}"
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    resumed.remove(key)
+                    resumed[key] = event.packageName
+                    changed = true
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    changed = resumed.remove(key) != null || changed
+                }
+            }
         }
-        if (resumed == null) return
-        val previous = foreground
-        foreground = resumed
-        // Liga só na chegada ao Instagram (borda), nunca por estado: se o serviço acabou de se
-        // desligar por causa de outro app, um evento atrasado não pode religá-lo por cima dele
-        if (resumed == INSTAGRAM && previous != INSTAGRAM) {
-            AccessibilityToggle.enable(this)
-        } else if (resumed != INSTAGRAM && resumed !in KEEP_ON) {
-            // Rede de segurança, caso o serviço não tenha se desligado sozinho
+        if (changed) {
+            val previous = foreground
+            val current = resumed.values.lastOrNull()
+            foreground = current
+            launcherSince = 0L
+            if (current == INSTAGRAM && previous != INSTAGRAM) {
+                AccessibilityToggle.enable(this)
+            } else if (current != null && current in homes) {
+                // Tela inicial ou carrossel de apps recentes: desligar agora reconfigura a entrada
+                // do sistema no meio do gesto e o carrossel trava. Espera; se o próximo app for o
+                // banco, o desligamento acontece quando ele abrir
+                launcherSince = now
+            } else if (current != null && current != INSTAGRAM && current !in KEEP_ON) {
+                // Rede de segurança, caso o serviço não tenha se desligado sozinho
+                AccessibilityToggle.disable(this)
+            }
+        }
+        if (launcherSince != 0L && now - launcherSince >= LAUNCHER_GRACE_MS) {
+            launcherSince = 0L
             AccessibilityToggle.disable(this)
+        }
+        reenableIfStillInstagram(now)
+    }
+
+    // Uma janela passageira por cima do Instagram (painel lateral, assistente…) pode fazer o serviço
+    // se desligar sem que o Instagram saia da frente, e aí não vem evento de chegada para religar.
+    // Religa se o Instagram segue na frente e a acessibilidade está desligada há um tempo. A espera
+    // cobre o atraso entre o serviço se desligar por outro app e o evento desse app chegar aqui.
+    private fun reenableIfStillInstagram(now: Long) {
+        if (foreground != INSTAGRAM || AccessibilityToggle.isEnabled(this)) {
+            offSince = 0L
+            return
+        }
+        if (offSince == 0L) offSince = now
+        if (now - offSince >= REENABLE_AFTER_MS) {
+            offSince = 0L
+            AccessibilityToggle.enable(this)
         }
     }
 
@@ -113,8 +160,10 @@ class WatcherService : Service() {
         private const val INSTAGRAM = "com.instagram.android"
         // Janelas que aparecem por cima do Instagram sem tirá-lo da frente
         private val KEEP_ON = setOf("com.android.systemui")
-        private const val POLL_MS = 300L
-        private const val LOOKBACK_MS = 10_000L
+        private const val POLL_MS = 100L
+        private const val LOOKBACK_MS = 30 * 60_000L
+        private const val REENABLE_AFTER_MS = 1_000L
+        private const val LAUNCHER_GRACE_MS = 5_000L
         private const val CHANNEL = "watcher"
         private const val NOTIFICATION_ID = 1
 

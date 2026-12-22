@@ -46,6 +46,9 @@ class InstaGuardService : AccessibilityService() {
         selectors = Selectors.load(this)
         screenReader = ScreenReader(selectors)
         overlays = OverlayManager(this)
+        // No modo automático o serviço liga com o Instagram já na tela: avalia logo, sem esperar o
+        // primeiro evento, e repete enquanto a janela do Instagram termina de aparecer
+        for (delay in CONNECT_EVALUATIONS_MS) scheduleEvaluationAt(delay)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -102,12 +105,15 @@ class InstaGuardService : AccessibilityService() {
 
     // No modo automático o serviço só fica ligado com o Instagram na frente (apps de banco recusam
     // abrir com ele ligado); o WatcherService religa quando o Instagram voltar. A barra de
-    // notificações e o teclado aparecem por cima do Instagram sem tirá-lo da frente.
+    // notificações e o teclado aparecem por cima do Instagram sem tirá-lo da frente. O launcher
+    // também: o gesto de apps recentes mostra o launcher e, se for desfeito, o Instagram nunca saiu
+    // da frente. Ir de fato para a tela inicial é tratado pelo WatcherService.
     private fun leftInstagram(pkg: String): Boolean {
         if (pkg == SYSTEM_UI || !AccessibilityToggle.autoModeReady(this)) return false
         val keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }
-        return pkg !in keyboards
+        return pkg !in keyboards && pkg !in AccessibilityToggle.homePackages(this)
     }
+
 
     private fun guardInstagram(screen: Screen, root: AccessibilityNodeInfo) {
         loadColorsIfThemeChanged()
@@ -266,6 +272,7 @@ class InstaGuardService : AccessibilityService() {
         const val INSTAGRAM = "com.instagram.android"
         const val SYSTEM_UI = "com.android.systemui"
         const val MIN_INTERVAL_MS = 30L
+        val CONNECT_EVALUATIONS_MS = longArrayOf(0, 40, 80, 150, 300)
         const val PILL_PAD_X_DP = 8
         const val PILL_PAD_Y_DP = 4
         const val SAMPLE_SETTLE_MS = 500L
