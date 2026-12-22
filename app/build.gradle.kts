@@ -8,7 +8,7 @@ plugins {
 // Versão: vem da tag no CI (-Pnoinstause.version=0.2.0); localmente, o padrão abaixo.
 // O versionCode sai da versão (0.2.0 → 200) para sempre crescer junto com ela: o Android só
 // instala uma atualização por cima se o versionCode não for menor.
-val appVersion = providers.gradleProperty("noinstause.version").getOrElse("0.1.1")
+val appVersion = providers.gradleProperty("noinstause.version").getOrElse("0.2.0")
 val appVersionCode = appVersion.split('.').map { it.toInt() }.let { (major, minor, patch) ->
     major * 10_000 + minor * 100 + patch
 }
